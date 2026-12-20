@@ -17,6 +17,18 @@ gemini = OpenAI(api_key=os.getenv("GEMINI_API_KEY"), base_url=GEMINI_BASE_URL)
 db_name = "vector_db"
 
 
+def json_schema_response_format(model: type[BaseModel]) -> dict:
+    """Build a Gemini-compatible OpenAI JSON schema response format."""
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": model.__name__,
+            "schema": model.model_json_schema(),
+            "strict": True,
+        },
+    }
+
+
 class RetrievalEval(BaseModel):
     """Evaluation metrics for retrieval performance."""
 
@@ -160,7 +172,7 @@ Provide detailed feedback and scores from 1 (very poor) to 5 (ideal) for each di
         model=MODEL,
         reasoning_effort="none",
         messages=judge_messages,
-        response_format=AnswerEval,
+        response_format=json_schema_response_format(AnswerEval),
     )
 
     answer_eval = AnswerEval.model_validate_json(judge_response.choices[0].message.content)
