@@ -6,11 +6,12 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import OpenAIEmbeddings
+from openai import OpenAI
 
 
 from dotenv import load_dotenv
 
-MODEL = "gpt-6-luna"
+MODEL = 'gemini-3.1-flash-lite'
 
 DB_NAME = str(Path(__file__).parent.parent / "vector_db")
 KNOWLEDGE_BASE = str(Path(__file__).parent.parent / "knowledge-base")
@@ -19,7 +20,15 @@ KNOWLEDGE_BASE = str(Path(__file__).parent.parent / "knowledge-base")
 
 load_dotenv(override=True)
 
-embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
+openai_api_key = os.getenv('OPENAI_API_KEY')
+gemini_api_key = os.getenv('GEMINI_API_KEY')
+gemini_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+gemini = OpenAI(api_key=gemini_api_key, base_url=gemini_url)
+
+
+openai = OpenAI()
+
+embeddings = HuggingFaceEmbeddings(model_name = 'all-MiniLM-L6-v2')
 
 
 def fetch_documents():
