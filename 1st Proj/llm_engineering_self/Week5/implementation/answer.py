@@ -1,5 +1,6 @@
+import os
 from pathlib import Path
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from langchain_openai import ChatOpenAI
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_core.messages import SystemMessage, HumanMessage, convert_to_messages
@@ -11,6 +12,8 @@ from dotenv import load_dotenv
 load_dotenv(override=True)
 
 MODEL = 'gemini-3.1-flash-lite'
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DB_NAME = str(Path(__file__).parent.parent / "vector_db")
 
 embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
@@ -28,7 +31,13 @@ Context:
 
 vectorstore = Chroma(persist_directory=DB_NAME, embedding_function=embeddings)
 retriever = vectorstore.as_retriever()
-llm = ChatOpenAI(temperature=0, model_name=MODEL, reasoning_effort="none")
+llm = ChatOpenAI(
+    temperature=0,
+    model_name=MODEL,
+    api_key=GEMINI_API_KEY,
+    base_url=GEMINI_BASE_URL,
+    reasoning_effort="none",
+)
 
 
 def fetch_context(question: str) -> list[Document]:
