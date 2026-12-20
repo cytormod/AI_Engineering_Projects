@@ -2,6 +2,7 @@ import gradio as gr
 import pandas as pd
 from collections import defaultdict
 from dotenv import load_dotenv
+from openai import RateLimitError
 
 from evaluation.eval import evaluate_all_retrieval, evaluate_all_answers
 
@@ -131,16 +132,34 @@ def run_answer_evaluation(progress=gr.Progress()):
     category_accuracy = defaultdict(list)
     count = 0
 
-    for test, result, prog_value in evaluate_all_answers():
-        count += 1
-        total_accuracy += result.accuracy
-        total_completeness += result.completeness
-        total_relevance += result.relevance
+    try:
+        for test, result, prog_value in evaluate_all_answers():
+            count += 1
+            total_accuracy += result.accuracy
+            total_completeness += result.completeness
+            total_relevance += result.relevance
 
-        category_accuracy[test.category].append(result.accuracy)
+            category_accuracy[test.category].append(result.accuracy)
 
-        # Update progress bar only
-        progress(prog_value, desc=f"Evaluating test {count}...")
+            # Update progress bar only
+            progress(prog_value, desc=f"Evaluating test {count}...")
+    except RateLimitError:
+        error_html = """
+        <div style="padding: 16px; background-color: #f8d7da; border-radius: 5px;
+                    border: 1px solid #dc3545; color: #842029;">
+            <strong>Gemini answer evaluation was rate-limited (HTTP 429).</strong><br>
+            Retries were exhausted. Wait for the API quota to reset, or reduce evaluation frequency,
+            then run the answer evaluation again.
+        </div>
+        """
+        df = pd.DataFrame(
+            [
+                {"Category": category, "Average Accuracy": sum(scores) / len(scores)}
+                for category, scores in category_accuracy.items()
+            ]
+        )
+        progress(1.0, desc=f"Stopped after {count} tests due to HTTP 429")
+        return error_html, df
 
     # Calculate final averages
     avg_accuracy = total_accuracy / count

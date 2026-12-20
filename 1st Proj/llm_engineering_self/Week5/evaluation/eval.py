@@ -1,9 +1,11 @@
 import sys
 import math
 import os
+import time
 from pydantic import BaseModel, Field
-from openai import OpenAI
+from openai import OpenAI, RateLimitError
 from dotenv import load_dotenv
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from evaluation.test import TestQuestion, load_tests
 from implementation.answer import answer_question, fetch_context
@@ -27,6 +29,22 @@ def json_schema_response_format(model: type[BaseModel]) -> dict:
             "strict": True,
         },
     }
+
+
+@retry(
+    retry=retry_if_exception_type(RateLimitError),
+    wait=wait_exponential(multiplier=2, min=10, max=120),
+    stop=stop_after_attempt(5),
+    reraise=True,
+)
+def judge_answer(messages: list[dict]):
+    """Call the Gemini judge with retries for transient rate limits."""
+    return gemini.chat.completions.create(
+        model=MODEL,
+        reasoning_effort="none",
+        messages=messages,
+        response_format=json_schema_response_format(AnswerEval),
+    )
 
 
 class RetrievalEval(BaseModel):
@@ -167,13 +185,9 @@ Provide detailed feedback and scores from 1 (very poor) to 5 (ideal) for each di
         },
     ]
 
-    # Call LLM judge with structured outputs (async)
-    judge_response = gemini.chat.completions.create(
-        model=MODEL,
-        reasoning_effort="none",
-        messages=judge_messages,
-        response_format=json_schema_response_format(AnswerEval),
-    )
+    # Call the Gemini judge with bounded retries for transient 429 responses.
+    time.sleep(1)
+    judge_response = judge_answer(judge_messages)
 
     answer_eval = AnswerEval.model_validate_json(judge_response.choices[0].message.content)
 
