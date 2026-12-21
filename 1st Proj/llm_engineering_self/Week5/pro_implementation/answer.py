@@ -28,6 +28,18 @@ collection = chroma.get_or_create_collection(collection_name)
 RETRIEVAL_K = 20
 FINAL_K = 10
 
+
+def json_schema_response_format(model: type[BaseModel]) -> dict:
+    """Build a Gemini-compatible OpenAI JSON schema response format."""
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": model.__name__,
+            "schema": model.model_json_schema(),
+            "strict": True,
+        },
+    }
+
 SYSTEM_PROMPT = """
 You are a knowledgeable, friendly assistant representing the company Insurellm.
 You are chatting with a user about Insurellm.
@@ -72,7 +84,7 @@ Reply only with the list of ranked chunk ids, nothing else. Include all the chun
     response = gemini.chat.completions.create(
         model=MODEL,
         messages=messages,
-        response_format=RankOrder,
+        response_format=json_schema_response_format(RankOrder),
     )
     reply = response.choices[0].message.content
     order = RankOrder.model_validate_json(reply).order

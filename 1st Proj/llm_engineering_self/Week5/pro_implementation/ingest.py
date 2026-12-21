@@ -28,6 +28,18 @@ gemini = OpenAI(api_key=os.getenv("GEMINI_API_KEY"), base_url=GEMINI_BASE_URL)
 openai = gemini
 
 
+def json_schema_response_format(model: type[BaseModel]) -> dict:
+    """Build a Gemini-compatible OpenAI JSON schema response format."""
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": model.__name__,
+            "schema": model.model_json_schema(),
+            "strict": True,
+        },
+    }
+
+
 class Result(BaseModel):
     page_content: str
     metadata: dict
@@ -109,7 +121,7 @@ def process_document(document):
         model=MODEL,
         reasoning_effort="none",
         messages=messages,
-        response_format=Chunks,
+        response_format=json_schema_response_format(Chunks),
     )
     reply = response.choices[0].message.content
     doc_as_chunks = Chunks.model_validate_json(reply).chunks
